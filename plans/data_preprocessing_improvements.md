@@ -1,7 +1,7 @@
 # Data Preprocessing Improvements (Chapter 2)
 
 **Scope:** Data preprocessing only (Chapter 2: attrition filters, text cleaning and phase segmentation). Data collection, feature engineering (Chapter 3) and modeling are out of scope.
-**Status:** Planned (not yet implemented)
+**Status:** Implemented in notebook & verified (T1/T2 `[CITATION NEEDED]` placeholders remain for user citations)
 **Code location:** `notebooks/big_walk_kdd_pipeline.ipynb`, Chapter 2 code cell (`strip_bbcode_and_urls`, `_is_non_english_noise`, `_build_text_clean`, `preprocess_reviews`, `segment_phases`)
 **Audit evidence:** numbers below come from re-running the notebook's own Chapter 2 code on `data/raw/big_walk_reviews_raw.csv` (audit script kept in the conversation's scratch folder).
 
@@ -230,13 +230,13 @@ Corpus-level checks:
 
 ## Checklist
 
-- [ ] 1 Short-review filter changed to 0 alphabetic tokens; stage renamed
-- [ ] 2 Apostrophe-less contractions expanded
-- [ ] 3 "A.I." canonicalized to `ai`
-- [ ] 4 Punctuation-bounded negation scoping (max 3 tokens, extended negator list); pre-label patterns re-checked
-- [ ] 5 Unicode NFKC normalization + combining-mark stripping before filters
-- [ ] 7.1 Phase boundary sources documented
-- [ ] 7.2 Phase boundary sensitivity check (±6 h / ±12 h)
-- [ ] 7.3 P1 handling decided and stated
-- [ ] `FORCE_REPROCESS` flag added; clean parquet and annotation candidates regenerated
-- [ ] Unit tests added and passing
+- [x] 1 Short-review filter changed to 0 alphabetic tokens; stage renamed (`1b_Empty_Or_Non_Lexical`)
+- [x] 2 Apostrophe-less contractions expanded (`dont`, `cant`, `didnt`, `isnt`, `wont`, `doesnt`, etc.)
+- [x] 3 "A.I." canonicalized to `ai` (prior to `ai_slop` / `genai`)
+- [x] 4 Punctuation-bounded negation scoping (max 3 tokens, extended negator list); pre-label patterns updated (`\bnot_(?:ai_)?slop\b`)
+- [x] 5 Unicode NFKC normalization + combining-mark (`Mn`) stripping before filters
+- [ ] 7.1 Phase boundary sources documented (P3/P4 analyst rationale + PELT breaks documented; T1/T2 have `[CITATION NEEDED]` placeholders to fill in)
+- [x] 7.2 Phase boundary sensitivity check (±6 h / ±12 h)
+- [x] 7.3 P1 handling decided and stated (5-phase schema preserved; P1 marked descriptive-only)
+- [x] `FORCE_REPROCESS` flag added; clean parquet (`36,349` rows) and annotation candidates (`390` rows) regenerated
+- [x] Unit tests added and passing (`pytest tests/test_pipeline_integrity.py`: 9 passed)

@@ -1,7 +1,7 @@
 # Data Collection Improvements (Steam API Ingestion)
 
 **Scope:** Data collection only (Chapter 1: Steam API ingestion). Preprocessing, features and modeling are out of scope for this document.
-**Status:** Planned (not yet implemented)
+**Status:** Implemented in notebook (manual off-machine backup still pending)
 **Dataset:** `data/raw/big_walk_reviews_raw.parquet` / `.csv` (36,830 English reviews, scraped `2026-11-26T14:46:45 UTC`)
 
 ---
@@ -127,8 +127,8 @@ Draft text:
 
 ## Checklist
 
-- [ ] 1.1 Limitation paragraph written
-- [ ] 1.2 Robustness check (Main / R1 / R2) implemented and comparison table produced
-- [ ] 4 Raw data backed up and SHA-256 verified
-- [ ] 5 `author_steamid` hashed in shared outputs; salt kept private
-- [ ] 6 Completeness justified by count match in the methodology
+- [x] 1.1 Limitation paragraph written (Chapter 1 Markdown in `notebooks/big_walk_kdd_pipeline.ipynb`)
+- [x] 1.2 Robustness check (Main / R1 / R2) implemented and comparison table produced (Chapter 4A)
+- [ ] 4 Raw data backed up externally and SHA-256 verified (local Parquet SHA-256 verified `True`; `save_raw_pages=True` added for future scrapes; external backup pending user copy)
+- [x] 5 `author_steamid` hashed (`author_id_hash`) in `big_walk_reviews_clean.parquet`; `.steamid_salt` added to `.gitignore`
+- [x] 6 Completeness justified by count match in Chapter 1 Markdown and code output

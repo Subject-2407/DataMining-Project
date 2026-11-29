@@ -1,0 +1,9 @@
+# Local secrets / pseudonymization salt (never commit)
+.steamid_salt
+.env
+.env.*
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/

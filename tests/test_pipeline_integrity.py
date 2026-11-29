@@ -325,3 +325,77 @@ def test_data_files_and_schemas() -> None:
     roadmap_text = ROADMAP_IT2_PATH.read_text(encoding="utf-8")
     for keyword in ["TruncatedSVD", "big_walk_reviews_clean.parquet", "Module C", "Module D", "Module E", "Module F", "Module G"]:
         assert keyword in roadmap_text
+
+    assert "author_steamid" not in clean_df.columns
+    assert "author_id_hash" in clean_df.columns
+    for bad_contr in ["dont", "cant", "didnt", "isnt", "wont", "doesnt"]:
+        assert not clean_df["text_clean"].str.contains(rf"\b{bad_contr}\b", regex=True).any(), (
+            f"Unexpanded contraction '{bad_contr}' found in clean_df['text_clean']"
+        )
+
+
+def test_updated_preprocessing_rules(nb_funcs: dict[str, Any]) -> None:
+    strip_fn = nb_funcs["strip_bbcode_and_urls"]
+    is_noise_fn = nb_funcs["_is_non_english_noise"]
+    build_clean_fn = nb_funcs["_build_text_clean"]
+    preprocess_fn = nb_funcs["preprocess_reviews"]
+    lem = nb_funcs["WordNetLemmatizer"]()
+
+    # 1. One-word review kept; empty / symbol-only dropped
+    raw_sample = pd.DataFrame(
+        {
+            "recommendationid": ["1", "2", "3", "4", "5"],
+            "review": [
+                "boring",
+                "   ",
+                "12345 !!!",
+                "pretty good for a \U0001D614\U0001D63A\U0001D634\U0001D635 \U0001D616\U0001D62F\U0001D62D\U0001D62A\U0001D62F\U0001D626 ripoff",
+                "O\u0336u\u0336t\u0336s\u0336t\u0336a\u0336n\u0336d\u0336i\u0336n\u0336g\u0336 \u0336g\u0336a\u0336m\u0336e\u0336 \u0336w\u0336i\u0336t\u0336h\u0336 \u0336f\u0336r\u0336i\u0336e\u0336n\u0336d\u0336s\u0336",
+            ],
+        }
+    )
+    cleaned_df, audit_df = preprocess_fn(raw_sample)
+    assert list(cleaned_df["recommendationid"]) == ["1", "4", "5"]
+    stage_1b = audit_df.loc[audit_df["stage"] == "1b_Empty_Or_Non_Lexical"].iloc[0]
+    assert int(stage_1b["dropped_count"]) == 2
+
+    # 2. Unicode normalization keeps styled / strikethrough English readable & passes non-English check
+    assert strip_fn("\U0001D614\U0001D63A\U0001D634\U0001D635 \U0001D616\U0001D62F\U0001D62D\U0001D62A\U0001D62F\U0001D626") == "Myst Online"
+    assert not is_noise_fn(strip_fn("O\u0336u\u0336t\u0336s\u0336t\u0336a\u0336n\u0336d\u0336i\u0336n\u0336g\u0336 \u0336g\u0336a\u0336m\u0336e\u0336 \u0336w\u0336i\u0336t\u0336h\u0336 \u0336f\u0336r\u0336i\u0336e\u0336n\u0336d\u0336s\u0336"))
+
+    # 3. Non-Latin reviews still dropped
+    assert is_noise_fn(strip_fn("\u041d\u0430\u0447\u0430\u043b\u0438 \u0437\u0430 \u0437\u0434\u0440\u0430\u0432\u0438\u0435, \u043a\u043e\u043d\u0447\u0438\u043b\u0438 \u0437\u0430 \u0443\u043f\u043e\u043a\u043e\u0439 \u0438\u0433\u0440\u0430"))
+    assert is_noise_fn(strip_fn("\u0e15\u0e31\u0e27\u0e40\u0e01\u0e21\u0e04\u0e48\u0e2d\u0e19\u0e02\u0e49\u0e32\u0e07\u0e0a\u0e34\u0e25\u0e25\u0e4c \u0e40\u0e19\u0e49\u0e19\u0e01\u0e32\u0e23\u0e40\u0e14\u0e34\u0e19 \u0e41\u0e01\u0e49\u0e1b\u0e23\u0e34\u0e28\u0e19\u0e32 \u0e40\u0e14\u0e34\u0e19 \u0e04\u0e38\u0e22 \u0e2a\u0e19\u0e38\u0e01\u0e14\u0e35"))
+
+    # 4. Apostrophe-less contractions, A.I. canonicalization, and punctuation-bounded negation scoping
+    assert build_clean_fn("dont recommend", lem, {}) == "do not_recommend"
+    assert build_clean_fn("A.I. slop is bad", lem, {}) == "ai_slop is bad"
+    assert "ai" in build_clean_fn("Using A.I. here", lem, {}).split()
+    assert build_clean_fn("not a good game, but fun", lem, {}) == "not_a not_good not_game but fun"
+    assert build_clean_fn("not one two three four", lem, {}) == "not_one not_two not_three four"
+    assert build_clean_fn("no refunds, never again!", lem, {}) == "no not_refund never not_again"
+    assert build_clean_fn("not never bad", lem, {}) == "never not_bad"
+
+
+def test_pseudonymization_and_sensitivity_helpers(nb_funcs: dict[str, Any]) -> None:
+    pseudo_fn = nb_funcs["pseudonymize_steamids"]
+    sens_fn = nb_funcs["run_phase_boundary_sensitivity"]
+
+    df_in = pd.DataFrame(
+        {
+            "recommendationid": ["r1", "r2", "r3"],
+            "author_steamid": ["76561198000000001", "76561198000000002", "76561198000000001"],
+            "timestamp_created": [1794100000, 1794380000, 1794500000],
+            "timestamp_updated": [1794100000, 1794380000, 1794500000],
+            "voted_up": [True, False, True],
+        }
+    )
+    df_out = pseudo_fn(df_in, salt="unit-test-salt")
+    assert "author_steamid" not in df_out.columns
+    assert "author_id_hash" in df_out.columns
+    assert df_out.loc[0, "author_id_hash"] == df_out.loc[2, "author_id_hash"]
+    assert df_out.loc[0, "author_id_hash"] != df_out.loc[1, "author_id_hash"]
+    assert len(df_out.loc[0, "author_id_hash"]) == 64
+
+    sens_df = sens_fn(df_out)
+    assert len(sens_df) == 20  # 4 boundaries x 5 shifts (-12, -6, 0, +6, +12)

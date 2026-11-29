@@ -33,18 +33,18 @@ flowchart TD
 ## 3. Chapter 1: Data Selection & Steam API Ingestion
 
 - **Source Endpoint**: `https://api.steampowered.com/IUserReviewsService/GetAppReviews/v1/` (migrated from the retired `store.steampowered.com/appreviews/<appid>` endpoint, which now returns HTTP 302 HTML redirects).
-- **Query Parameters** (`input_json` JSON payload):
+- **Query Settings** (`input_json` JSON payload):
   - `appid=1478500`
-  - `filter=1` and `day_range=150` (numeric sort/range required by `IUserReviewsService/GetAppReviews/v1/` to traverse the full review history sorted newest-first back to launch day, rather than the default 30-day window)
+  - `filter=1` and `day_range=150` (query settings used with `IUserReviewsService/GetAppReviews/v1/`; completeness is verified via exact count match against `query_summary` — 36,830 / 36,833 = 99.99% — rather than relying on `day_range`)
   - `language='english'` (English-only scope)
   - `purchase_type='all'` (includes direct Steam purchases and key activations)
   - `filter_offtopic_activity=False` (crucial so Steam's off-topic review-bomb filter does not hide crisis reviews)
-  - `num_per_page=100` iterated with cursor pagination until cursor exhaustion (HTTP 200 payload missing `reviews` after `pages_fetched > 0`, or empty cursor), with retry/backoff handling for HTTP 429/5xx and transient `JSONDecodeError`.
-- **Schema Flattening & Deduplication**: Nested `author` dictionary attributes (`author_steamid`, `author_playtime_at_review`, `author_playtime_forever`, `author_num_games_owned`, `author_num_reviews`, etc.) are flattened to top-level columns alongside service-provided review attributes (`refunded`, `primarily_steam_deck`) and deduplicated on `recommendationid` (with `seen_ids` cursor-stall protection).
-- **Checkpointing**: Controlled by `FORCE_RESCRAPE=False` in the notebook so subsequent runs load the persisted checkpoint cleanly:
+  - `num_per_page=100` iterated with cursor pagination until cursor exhaustion (HTTP 200 payload missing `reviews` after `pages_fetched > 0`, or empty cursor), with retry/backoff handling for HTTP 429/5xx and transient `JSONDecodeError`. Future scrapes also archive raw per-page JSON responses (`data/raw/pages/`).
+- **Schema Flattening, Deduplication & Pseudonymization**: Nested `author` dictionary attributes (`author_steamid`, `author_playtime_at_review`, `author_playtime_forever`, `author_num_games_owned`, `author_num_reviews`, etc.) are flattened to top-level columns alongside service-provided review attributes (`refunded`, `primarily_steam_deck`) and deduplicated on `recommendationid` (with `seen_ids` cursor-stall protection). Raw `author_steamid` stays private in `data/raw/` and is replaced with salted SHA-256 `author_id_hash` in `data/processed/big_walk_reviews_clean.parquet`.
+- **Checkpointing & Snapshot Limitation**: Controlled by `FORCE_RESCRAPE=False` (raw archive immutable) and `FORCE_REPROCESS=False` (regenerate processed outputs without re-scraping) in the notebook:
   - `data/raw/big_walk_reviews_raw.parquet`
   - `data/raw/big_walk_reviews_raw.csv`
-  - `data/raw/scrape_manifest.json` (total row count, UTC min/max timestamps, and SHA-256 checksums for raw CSV and Parquet).
+  - `data/raw/scrape_manifest.json` (total row count, UTC min/max timestamps, and SHA-256 checksums for raw CSV and Parquet). Single-snapshot edit bias (`timestamp_updated`) and pre-scrape deletions are documented in Chapter 1 and audited via `Main` vs. `R1`/`R2` robustness checks in Chapter 4A.
 
 ---
 
@@ -53,18 +53,19 @@ flowchart TD
 ### 4.1 Attrition Audit Table
 Every filtering rule logs exact retained and dropped row counts into an explicit Attrition Audit table:
 1. **Duplicate Removal**: Exact deduplication on `recommendationid`.
-2. **Empty / Non-Lexical Art Removal**: Drops whitespace-only text and ASCII/box-drawing art containing `< 2` alphabetic tokens.
-3. **Secondary Non-English Noise Check**: Applies an ASCII/Latin character-ratio heuristic **exclusively** to reviews with `>= 5` words, ensuring short valid English reviews (e.g., `"Great co-op game"`) are preserved while misclassified non-English paragraphs are removed.
+2. **Empty / Non-Lexical Removal (`1b_Empty_Or_Non_Lexical`)**: Applies Unicode `NFKC` normalization + `NFD` combining-mark (`Mn`) stripping + BBCode/URL removal, then drops whitespace-only text and non-lexical entries containing `0` alphabetic tokens (`alpha_counts < 1`), preserving valid one-word reviews.
+3. **Secondary Non-English Noise Check (`1c_Non_English_Noise`)**: Applies an ASCII/Latin character-ratio heuristic **exclusively** to reviews with `>= 5` words, ensuring short valid English reviews are preserved while non-Latin scripts and heavy Unicode art are removed.
 
 ### 4.2 Dual Text Track Preprocessing
 Two specialized text representations are generated from `review` to serve fundamentally different downstream algorithms without destructive normalization:
 
 | Text Track | Target Consumers | Transformations Applied | Preserved Signals |
 | :--- | :--- | :--- | :--- |
-| `text_vader` | `SentimentIntensityAnalyzer` (VADER), surface style stats | Strips Steam BBCode tags and URLs | Capitalization (`CAPS`), `!`, `?`, emoticons, punctuation intensity |
-| `text_clean` | `TfidfVectorizer` (Module 4B), Iteration 2 LSA/PPMI/N-grams | Lowercasing, domain canonicalization, negation join (`not_` prefix on immediate next token), `WordNetLemmatizer` | Canonicalized controversy entities and negated predicates |
+| `text_vader` | `SentimentIntensityAnalyzer` (VADER), surface style stats | Unicode `NFKC` + combining-mark removal, strips Steam BBCode tags and URLs | Capitalization (`CAPS`), `!`, `?`, emoticons, punctuation intensity |
+| `text_clean` | `TfidfVectorizer` (Module 4B), Iteration 2 LSA/PPMI/N-grams | Lowercasing, apostrophe & unambiguous apostrophe-less contractions, domain canonicalization (`a.i.` -> `ai`, etc.), `WordNetLemmatizer`, punctuation-bounded negation scoping (`. , ! ? ; :` or max 3 tokens across `not`, `no`, `never`, `nothing`, `nobody`, `none`, `neither`, `nor`, `without`, `cannot`) | Canonicalized controversy entities and negated predicates |
 
 **Domain Canonicalization Rules (`text_clean`)**:
+- `'a.i.'` / `'a.i'` -> `'ai'` (applied before `'ai slop'` and `'gen ai'`)
 - `'gen ai'` -> `'genai'`
 - `'ai slop'` -> `'ai_slop'`
 - `'review bomb'` / `'review bombing'` -> `'review_bomb'`
@@ -106,8 +107,8 @@ Computed on `text_vader` via `nltk.sentiment.vader.SentimentIntensityAnalyzer` w
    - `word_count`, `char_count`, `caps_ratio`, `exclamation_count`, `question_count`
 
 ### 5.3 Persisted Clean Parquet Schema
-Saved to `data/processed/big_walk_reviews_clean.parquet` containing the core standardized columns (plus `refunded` and `primarily_steam_deck` when present from the API):
-`recommendationid`, `review`, `text_vader`, `text_clean`, `timestamp_created`, `timestamp_updated`, `created_utc`, `phase`, `voted_up`, `votes_up`, `votes_funny`, `weighted_vote_score`, `steam_purchase`, `received_for_free`, `refunded`, `primarily_steam_deck`, `playtime_at_review_hrs`, `post_review_playtime_hrs`, `playtime_bucket`, `is_refund_window`, `stopped_after_review`, `was_edited`, `funny_ratio`, `hourly_velocity`, `word_count`, `char_count`, `caps_ratio`, `exclamation_count`, `question_count`, `vader_neg`, `vader_neu`, `vader_pos`, `vader_compound`, `vader_label`.
+Saved to `data/processed/big_walk_reviews_clean.parquet` containing the core standardized columns (with `author_steamid` replaced by salted SHA-256 `author_id_hash`, plus `refunded` and `primarily_steam_deck` when present from the API):
+`recommendationid`, `author_id_hash`, `review`, `text_vader`, `text_clean`, `timestamp_created`, `timestamp_updated`, `created_utc`, `phase`, `voted_up`, `votes_up`, `votes_funny`, `weighted_vote_score`, `steam_purchase`, `received_for_free`, `refunded`, `primarily_steam_deck`, `playtime_at_review_hrs`, `post_review_playtime_hrs`, `playtime_bucket`, `is_refund_window`, `stopped_after_review`, `was_edited`, `funny_ratio`, `hourly_velocity`, `word_count`, `char_count`, `caps_ratio`, `exclamation_count`, `question_count`, `vader_neg`, `vader_neu`, `vader_pos`, `vader_compound`, `vader_label`.
 
 ### 5.4 Ablation Feature Regimes (Text-Only vs. Multimodal)
 - **Regime 1 (Text-Only)**: `TfidfVectorizer(ngram_range=(1, 2), min_df=2, max_df=0.90, sublinear_tf=True, max_features=5000)` on `text_clean`.
