@@ -44,7 +44,7 @@ Assign exactly one of the three mutually exclusive labels to each review based o
 
 ## Workflow for Annotators
 
-1. Read `text_vader` (preserves capitalization, punctuation, and tone) alongside `voted_up`, `phase`, `playtime_at_review_hrs`, and `was_edited`.
+1. Read `text_vader` (preserves capitalization, punctuation, and tone) alongside `voted_up`, `phase`, `playtime_at_review_hrs`, `created_utc`, `updated_utc`, and `was_edited`.
 2. Treat `suggested_label` ONLY as a weak pre-screening aid; override it whenever primary intent differs.
 3. Fill `gold_label` with one exact string: `Gameplay_Genuine`, `Anti_AI_Backlash`, or `Pro_Dev_Clarification`.
 4. Save the completed file as `data/annotation/gold_labels.csv` and switch `ALLOW_PRELABEL_DRYRUN = False` in `notebooks/big_walk_kdd_pipeline.ipynb`.

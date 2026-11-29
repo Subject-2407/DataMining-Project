@@ -314,7 +314,7 @@ def test_data_files_and_schemas() -> None:
 
     cand_df = pd.read_csv(CANDIDATES_CSV_PATH)
     assert len(cand_df) >= 300
-    for col in ["recommendationid", "phase", "voted_up", "text_vader", "text_clean", "suggested_label", "gold_label"]:
+    for col in ["recommendationid", "created_utc", "updated_utc", "was_edited", "phase", "voted_up", "text_vader", "text_clean", "suggested_label", "gold_label"]:
         assert col in cand_df.columns, f"Candidates CSV missing '{col}'"
     assert set(cand_df["suggested_label"].unique()) == STANCE_CLASSES
 
