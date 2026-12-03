@@ -33,11 +33,11 @@ async function api(path, params={}) {
   return res.json();
 }
 function fail(error) { $("error").hidden=false; $("error").textContent=error.message; }
-const defaults = {q:"",phase:"",vote:"",bucket:"",sentiment:"",stance:"",predicted:"",start:"",end:"",sort:"new",page:1};
+const defaults = {q:"",phase:"",vote:"",bucket:"",sentiment:"",predicted:"",start:"",end:"",sort:"new",page:1};
 let state={...defaults}, view="reviews", mode="daily", meta, rawPage=1, request=0, searchTimer;
 let chartReady=false;
 function sync() {
-  for (const id of ["q","phase","vote","bucket","sentiment","stance","predicted","sort"]) $(id).value=state[id];
+  for (const id of ["q","phase","vote","bucket","sentiment","predicted","sort"]) $(id).value=state[id];
 }
 function choose(values, reset=false) {
   clearTimeout(searchTimer);
@@ -68,10 +68,10 @@ function drill(values) {
 function chips(){
   $("prediction-hint").hidden=!state.predicted;
   const parts=[];
-  for(const key of ["q","phase","vote","bucket","sentiment","stance","predicted"]){
+  for(const key of ["q","phase","vote","bucket","sentiment","predicted"]){
     const value=state[key]; if(!value) continue;
-    const label={q:"Search",phase:"Phase",vote:"Vote",bucket:"Playtime",sentiment:"VADER",stance:"Human annotation",predicted:"Model estimate"}[key];
-    parts.push(label+" · "+(key==="stance" && value==="unlabeled"?"No human label":key==="stance" && value==="annotated"?"All annotated reviews":key==="vote"?voteName(value):human(value)));
+    const label={q:"Search",phase:"Phase",vote:"Vote",bucket:"Playtime",sentiment:"VADER",predicted:"Model estimate"}[key];
+    parts.push(label+" · "+(key==="vote"?voteName(value):human(value)));
   }
   if(state.start) parts.push(date(state.start,true)+" – "+date(state.end,true)+" UTC (end exclusive)");
   $("active").innerHTML=parts.length ? parts.map(p=>'<span class="chip">'+esc(p)+'</span>').join("")+
@@ -259,17 +259,12 @@ async function init(){
   options("phase",[["","All phases"],...meta.phases.map(r=>[r.phase,phaseName(r.phase)])]);
   options("vote",[["","All votes"],["yes","Recommended"],["no","Not Recommended"]]);
   options("bucket",[["","All playtimes"],...meta.buckets.map(v=>[v,human(v)])]);
-  const counts = Object.entries(meta.gold_counts);
-  const annotated = counts.reduce((total,[,n])=>total+n,0);
-  $("coverage").textContent = fmt(annotated)+" annotated";
   const predicted=Object.entries(meta.predicted_counts);
   options("predicted",predicted.length ? [["","All predictions"],...predicted.map(([k,n])=>[k,human(k)+" ("+fmt(n)+")"])]
     : [["","Unavailable for this snapshot"]]);
   $("predicted").disabled=!predicted.length;
-  options("stance",[["","All reviews"],["unlabeled","No human label ("+fmt(meta.clean-annotated)+")"],["annotated","All annotated ("+fmt(annotated)+")"],
-    ...counts.map(([k,n])=>[k,human(k)+" ("+fmt(n)+")"])]);
   options("sentiment",[["","All sentiments"],...["positive","neutral","negative"].map(v=>[v,v[0].toUpperCase()+v.slice(1)])]);
-  for(const id of ["phase","vote","bucket","sentiment","stance","predicted","sort"]) $(id).onchange=e=>choose({[id]:e.target.value,q:$("q").value});
+  for(const id of ["phase","vote","bucket","sentiment","predicted","sort"]) $(id).onchange=e=>choose({[id]:e.target.value,q:$("q").value});
   $("q").oninput=e=>{clearTimeout(searchTimer);const q=e.target.value;searchTimer=setTimeout(()=>choose({q}),120);};
   $("filter-toggle").setAttribute("aria-expanded","false");
   $("filter-toggle").onclick=e=>e.currentTarget.setAttribute("aria-expanded",$("filters").classList.toggle("open"));

@@ -30,11 +30,11 @@ With the server running, execute these commands in a second PowerShell window fr
 
 The browser check covers the P2 drill-down, details, filter reset, pagination, literal text search, chart selection, sentiment drill-down, raw download, and a 375-pixel viewport. Set `DASHBOARD_URL` for a different local port or `CHROMIUM_PATH` for an existing Chromium executable.
 
-## Predicted and verified stance
+## Predicted stance
 
-Use **Predicted stance** to browse the reconstructed notebook model’s estimates across the cleaned corpus. Choose **No human label** under **Verified stance** to restrict the feed to reviews without a human annotation. Model estimates use the local snapshot-matched prediction index. The follow-up annotations are available for comparison and were collected after training.
+Use **Predicted stance** to browse the reconstructed notebook model’s estimates across the cleaned corpus. Model estimates use the local snapshot-matched prediction index. The follow-up annotations are available for comparison and were collected after training.
 
-The review browser defaults to all cleaned reviews. Select **All annotated** or a specific verified stance to browse populated gold labels. The count includes original gold labels and the follow-up peak annotations. Analysis shows the executed notebook’s aggregate model predictions and held-out scores.
+The review browser defaults to all cleaned reviews. Review details show the human label when available. Analysis shows the executed notebook’s aggregate model predictions and held-out scores.
 
 Game banner artwork by House House, from the [Big Walk Steam store page](https://store.steampowered.com/app/1478500/Big_Walk/).
 

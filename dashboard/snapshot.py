@@ -118,7 +118,7 @@ class Snapshot:
                     phases=records(phases.reset_index()), matrix=records(matrix),
                     buckets=list(dict.fromkeys(df.sort_values("playtime_at_review_hrs").playtime_bucket)),
                     predicted_counts=df.predicted_stance.value_counts().to_dict(),
-                    peak_case=self.peak_case, gold_counts=df.gold_label.value_counts().to_dict(), daily=histogram(df, "D"), event=histogram(zoom, "6h"), results=self.results)
+                    peak_case=self.peak_case, daily=histogram(df, "D"), event=histogram(zoom, "6h"), results=self.results)
 
     def page(self, params):
         raw = params.get("view") == "raw"
@@ -130,13 +130,6 @@ class Snapshot:
                                 ("predicted", "predicted_stance")]:
                 if value := params.get(key):
                     df = df[df[column] == value]
-            if stance := params.get("stance"):
-                if stance == "unlabeled":
-                    df = df[df.gold_label.isna()]
-                elif stance == "annotated":
-                    df = df[df.gold_label.notna()]
-                else:
-                    df = df[df.gold_label == stance]
             if vote := params.get("vote"):
                 df = df[df.voted_up == (vote == "yes")]
             if start := params.get("start"):
