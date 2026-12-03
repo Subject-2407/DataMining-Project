@@ -798,12 +798,8 @@ th {
 .edit-note { display: block; margin-top: 3px; color: #eac7aa; font-size: 12px; }
 .worksheet { color: var(--blue); }
 
-.card-stances {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
+.verified-stance {
   margin: 0 16px 12px;
   color: var(--blue);
   font-size: 13px;
 }
-.card-stances span { color: var(--muted); }

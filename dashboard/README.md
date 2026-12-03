@@ -10,7 +10,7 @@ py -m venv .venv
 
 Open [the local dashboard](http://127.0.0.1:8501). Use `--port 8502` if the default port is occupied. The server reads the repository's Parquet files, annotation CSVs, scrape manifest, and executed notebook outputs at startup from the repository. Use --project-root to specify a different project path. Plotly and the banner are served locally.
 
-In **Review browser**, click **November · 6h** to see the event in six-hour bins. The two sides of the histogram have independent count scales. Click a coral bar to read the negative recommendations in that interval, or drag horizontally to select complete UTC bins. **Review details** includes the cleaned text, VADER score, phase, and any gold annotation or candidate suggestion.
+In **Review browser**, click **November · 6h** to see the event in six-hour bins. The two sides of the histogram have independent count scales. Click a coral bar to read the negative recommendations in that interval, or drag horizontally to select complete UTC bins. **Review details** includes the cleaned text, VADER score, phase, and the source of any verified stance.
 
 **Analysis** links phase totals and sentiment counts to their matching reviews. Its shock, recovery, predicted stance, and model comparison tables come from the full-snapshot notebook outputs. **Raw data** shows and exports reviews whose IDs are absent from the cleaned corpus. The raw reader omits the Steam account ID column.
 
@@ -30,11 +30,9 @@ With the server running, execute these commands in a second PowerShell window fr
 
 The browser check covers the P2 drill-down, details, filter reset, pagination, literal text search, chart selection, sentiment drill-down, raw download, and a 375-pixel viewport. Set `DASHBOARD_URL` for a different local port or `CHROMIUM_PATH` for an existing Chromium executable.
 
-## Predicted and verified stance
+## Verified stance in the review browser
 
-Use **Predicted stance** to browse the reconstructed notebook model’s estimates across the cleaned corpus. Choose **No human label** under **Verified stance** to restrict the feed to reviews without a human annotation. Model estimates use the local snapshot-matched prediction index. The follow-up annotations are available for comparison and were collected after training.
-
-The review browser defaults to all cleaned reviews. Select **All annotated** or a specific verified stance to browse populated gold labels. The count includes original gold labels and the follow-up peak annotations. Analysis shows the executed notebook’s aggregate model predictions and held-out scores.
+The feed opens with all cleaned reviews. A review card shows **Verified stance** when it has a human annotation from the original project labels or the peak follow-up. Use the **Verified stance** filter to select a specific stance, **All annotated**, or **No human label**. For estimated stance totals across the full corpus and the model’s held-out scores, open **Analysis**.
 
 Game banner artwork by House House, from the [Big Walk Steam store page](https://store.steampowered.com/app/1478500/Big_Walk/).
 

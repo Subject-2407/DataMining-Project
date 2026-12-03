@@ -33,11 +33,11 @@ async function api(path, params={}) {
   return res.json();
 }
 function fail(error) { $("error").hidden=false; $("error").textContent=error.message; }
-const defaults = {q:"",phase:"",vote:"",bucket:"",sentiment:"",stance:"",predicted:"",start:"",end:"",sort:"new",page:1};
+const defaults = {q:"",phase:"",vote:"",bucket:"",sentiment:"",stance:"",start:"",end:"",sort:"new",page:1};
 let state={...defaults}, view="reviews", mode="daily", meta, rawPage=1, request=0, searchTimer;
 let chartReady=false;
 function sync() {
-  for (const id of ["q","phase","vote","bucket","sentiment","stance","predicted","sort"]) $(id).value=state[id];
+  for (const id of ["q","phase","vote","bucket","sentiment","stance","sort"]) $(id).value=state[id];
 }
 function choose(values, reset=false) {
   clearTimeout(searchTimer);
@@ -66,11 +66,10 @@ function drill(values) {
   document.querySelector(".feed-title").scrollIntoView({block:"start"});
 }
 function chips(){
-  $("prediction-hint").hidden=!state.predicted;
   const parts=[];
-  for(const key of ["q","phase","vote","bucket","sentiment","stance","predicted"]){
+  for(const key of ["q","phase","vote","bucket","sentiment","stance"]){
     const value=state[key]; if(!value) continue;
-    const label={q:"Search",phase:"Phase",vote:"Vote",bucket:"Playtime",sentiment:"VADER",stance:"Human annotation",predicted:"Model estimate"}[key];
+    const label={q:"Search",phase:"Phase",vote:"Vote",bucket:"Playtime",sentiment:"VADER",stance:"Verified stance"}[key];
     parts.push(label+" · "+(key==="stance" && value==="unlabeled"?"No human label":key==="stance" && value==="annotated"?"All annotated reviews":key==="vote"?voteName(value):human(value)));
   }
   if(state.start) parts.push(date(state.start,true)+" – "+date(state.end,true)+" UTC (end exclusive)");
@@ -83,13 +82,12 @@ function card(r,raw){
   const laterEdit = !raw && state.end && r.timestamp_updated*1000 >= Date.parse(state.end);
   const editNote = laterEdit ? '<span class="edit-note">Edited after this interval · '+
     date(r.timestamp_updated*1000,true)+' UTC</span>' : "";
-  const prediction = !raw && r.predicted_stance ? '<p class="card-stances">Model estimate · '+
-    esc(human(r.predicted_stance))+'<span>Human label · '+(r.gold_label?esc(human(r.gold_label)):"Unlabeled")+'</span></p>' : "";
+  const stance = !raw && r.gold_label ? '<p class="verified-stance">Verified stance · '+esc(human(r.gold_label))+'</p>' : "";
   const who=raw ? "Review "+r.recommendationid : "Reviewer "+r.author_id_hash.slice(0,8);
   return '<article class="card"><div class="card-head"><div class="vote-icon '+(yes?"":"down")+'">'+icon(yes?"up":"down")+
     '</div><div><div class="verdict">'+voteName(yes?"yes":"no")+'</div><div class="card-meta">'+date(t,true)+' UTC · '+
     Number(hours).toFixed(1)+' hrs at review</div>'+editNote+'</div><div class="who">'+icon("user")+esc(who)+'</div></div>'+
-    '<p class="review-text">'+esc(text)+'</p>'+prediction+'<div class="actions"><span>'+icon("up")+fmt(r.votes_up)+' helpful</span><span>'+
+    '<p class="review-text">'+esc(text)+'</p>'+stance+'<div class="actions"><span>'+icon("up")+fmt(r.votes_up)+' helpful</span><span>'+
     icon("smile")+fmt(r.votes_funny)+' funny</span></div><details '+(raw ? "" : 'data-id="'+esc(r.recommendationid)+'"')+
     '><summary>'+(raw?"Raw metadata":"Review details")+'</summary><div>'+(raw?dl(Object.entries(r)):"")+'</div></details></article>';
 }
@@ -101,9 +99,7 @@ async function loadDetail(el){
     const r=await api("review",{id:el.dataset.id});
     const main=[["Review ID",r.recommendationid],["Phase",r.phase],["Cleaned text",r.text_clean],
       ["VADER sentiment",r.vader_label],["VADER compound",r.vader_compound]];
-    if(r.predicted_stance) main.push(["Predicted stance (model estimate)",human(r.predicted_stance)]);
-    if(r.gold_label) main.push(["Verified stance (gold label)",r.gold_label],["Annotation source",r.label_source]);
-    if(r.suggested_label) main.push(["Candidate suggestion",r.suggested_label]);
+    if(r.gold_label) main.push(["Verified stance",human(r.gold_label)],["Annotation source",r.label_source]);
     const omit=new Set(["recommendationid","phase","text_clean","review","vader_label","vader_compound","predicted_stance","gold_label","label_source","suggested_label"]);
     box.innerHTML=dl(main)+'<details><summary>All metadata</summary>'+dl(Object.entries(r).filter(([k])=>!omit.has(k)))+'</details>';
   }catch(e){delete el.dataset.loaded; box.textContent=e.message;}
@@ -262,14 +258,10 @@ async function init(){
   const counts = Object.entries(meta.gold_counts);
   const annotated = counts.reduce((total,[,n])=>total+n,0);
   $("coverage").textContent = fmt(annotated)+" annotated";
-  const predicted=Object.entries(meta.predicted_counts);
-  options("predicted",predicted.length ? [["","All predictions"],...predicted.map(([k,n])=>[k,human(k)+" ("+fmt(n)+")"])]
-    : [["","Unavailable for this snapshot"]]);
-  $("predicted").disabled=!predicted.length;
   options("stance",[["","All reviews"],["unlabeled","No human label ("+fmt(meta.clean-annotated)+")"],["annotated","All annotated ("+fmt(annotated)+")"],
     ...counts.map(([k,n])=>[k,human(k)+" ("+fmt(n)+")"])]);
   options("sentiment",[["","All sentiments"],...["positive","neutral","negative"].map(v=>[v,v[0].toUpperCase()+v.slice(1)])]);
-  for(const id of ["phase","vote","bucket","sentiment","stance","predicted","sort"]) $(id).onchange=e=>choose({[id]:e.target.value,q:$("q").value});
+  for(const id of ["phase","vote","bucket","sentiment","stance","sort"]) $(id).onchange=e=>choose({[id]:e.target.value,q:$("q").value});
   $("q").oninput=e=>{clearTimeout(searchTimer);const q=e.target.value;searchTimer=setTimeout(()=>choose({q}),120);};
   $("filter-toggle").setAttribute("aria-expanded","false");
   $("filter-toggle").onclick=e=>e.currentTarget.setAttribute("aria-expanded",$("filters").classList.toggle("open"));
