@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1b2838"><title>Big Walk · Review Atlas</title>
+  <link rel="icon" href="data:,"><link rel="stylesheet" href="/styles.css">
+  <script defer src="/plotly.js"></script><script defer src="/analysis-charts.js"></script><script defer src="/app.js"></script>
+</head>
+<body>
+<header><div class="top wrap"><div class="brand"><span class="brandmark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Review Atlas</div>
+<nav aria-label="Dashboard views"><button data-view="reviews" aria-current="page">Review browser</button><button data-view="analysis">Analysis</button><button data-view="raw">Raw data</button></nav>
+<span class="local"><i></i> Local snapshot</span></div></header>
+<main class="wrap">
+<div class="crumb"><span>Steam</span><b>›</b><span>Big Walk</span><b>›</b><strong id="location">Customer reviews</strong></div>
+<section class="hero">
+  <div class="art"><strong class="fallback">Big Walk</strong><img src="/big-walk.jpg" alt="Big Walk by House House, with explorers perched on seaside boulders"></div>
+  <div class="summary"><div class="eyebrow"><span class="dash"></span> Steam review snapshot</div><h1>Customer reviews</h1>
+  <div class="metrics"><div><strong id="num-clean">…</strong><small>Cleaned reviews</small></div><div><strong class="blue" id="pct-yes">…</strong><small>Recommended</small></div></div>
+  <div class="ratio"><i id="ratio-fill"></i></div><p class="stamp"><span data-icon="calendar"></span><span id="stamp"></span></p></div>
+</section>
+<div id="error" role="alert" hidden></div>
+<section id="reviews" class="view">
+  <div class="section-title"><h2>Review activity</h2><div class="switch" aria-label="Chart resolution"><button data-mode="daily" aria-pressed="true">Daily</button><button data-mode="event" aria-pressed="false">November · 6h</button></div></div>
+  <div class="chart-panel"><div class="chart-top"><div class="legend"><span><i></i>Recommended</span><span><i></i>Not Recommended</span></div><span class="utc">UTC</span></div>
+  <div class="plot-wrap"><div id="chart" aria-label="Review counts by UTC interval"></div>
+  <button type="button" id="peak-note" hidden></button></div>
+  <div class="chart-foot"><span data-icon="cursor"></span><span>Click a bar or drag across dates to filter reviews.</span></div></div>
+  <div class="section-title feed-title"><h2>Review feed <span id="match" aria-live="polite"></span></h2><label class="sort">Sort by <select id="sort"><option value="new">Newest</option><option value="helpful">Most helpful</option><option value="funny">Funniest</option></select></label></div>
+  <div class="filterbar"><label class="search"><span data-icon="search"></span><input type="search" id="q" placeholder="Search review text…" aria-label="Search review text"></label><button id="filter-toggle" class="outline" aria-controls="filters"><span data-icon="filter"></span>Filters</button>
+  <div id="filters"><label>Phase<select id="phase"></select></label><label>Recommendation<select id="vote"></select></label><label>Playtime<select id="bucket"></select></label><label>VADER sentiment<select id="sentiment"></select></label><label>Predicted stance<select id="predicted" aria-describedby="prediction-hint"></select></label></div></div>
+  <p id="prediction-hint" class="hint" hidden>The model can mistake gameplay feedback for a stance on AI. Open a review to check its wording.</p>
+  <div id="active"></div><div id="feed"></div><div id="pager"></div>
+</section>
+<section id="analysis" class="view" hidden></section>
+<section id="raw" class="view" hidden><div class="section-title"><h2>Cleaning exclusions</h2><a class="outline" href="/api/excluded.csv" download>Download exclusions</a></div><p id="raw-counts"></p><details class="collection"><summary>Collection details</summary><dl id="collection"></dl></details><div id="raw-feed"></div><div id="raw-pager"></div></section>
+</main>
+</body></html>
